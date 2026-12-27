@@ -90,8 +90,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return entries[i].count > entries[j].count
 	})
 
-	fmt.Print(entries)
-
 	if len(entries) > *n {
 
 		entries = entries[:*n]
