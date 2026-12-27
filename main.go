@@ -11,7 +11,7 @@ import (
 	"text/tabwriter"
 )
 
-type Entries struct {
+type Entry struct {
 	word  string
 	count int
 }
@@ -38,6 +38,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if *n < 0 {
+
+		fmt.Fprintf(stderr, "Logtop: -n must be 0 or greater.\n")
+		return 2
+	}
+
 	path := fs.Arg(0)
 
 	if path == "" {
@@ -56,45 +62,53 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if info.IsDir() {
 
-		fmt.Fprintf(stderr, "Logtop: %s is a directory\n", path)
+		fmt.Fprintf(stderr, "Logtop: %s is a directory.\n", path)
 		return 1
 	}
 
-	words, err := readFile(path)
-
-	if len(words) > *n {
-
-		words = words[:*n]
-	}
+	entries, err := readFile(path)
 
 	if err != nil {
 
-		fmt.Fprintf(os.Stderr, "Logtop: %s\n", err)
+		fmt.Fprintf(stderr, "Logtop: %s\n", err)
 		return 1
+
 	}
 
-	sort.Slice(words, func(i, j int) bool {
+	if len(entries) == 0 {
+		fmt.Fprintf(stderr, "Logtop: file is empty.\n")
+		return 0
+	}
 
-		if words[i].count == words[j].count {
+	sort.Slice(entries, func(i, j int) bool {
 
-			return words[i].word < words[j].word
+		if entries[i].count == entries[j].count {
+
+			return entries[i].word < entries[j].word
 		}
 
-		return words[i].count > words[j].count
+		return entries[i].count > entries[j].count
 	})
+
+	fmt.Print(entries)
+
+	if len(entries) > *n {
+
+		entries = entries[:*n]
+	}
 
 	w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "\nCOUNT\tWORD")
-	for _, wc := range words {
+	for _, wc := range entries {
 		fmt.Fprintf(w, "%v\t%s\n", wc.count, wc.word)
 	}
 	w.Flush()
-	fmt.Println()
+	fmt.Fprintln(stdout)
 
 	return 0
 }
 
-func readFile(path string) ([]Entries, error) {
+func readFile(path string) ([]Entry, error) {
 
 	file, err := os.Open(path)
 
@@ -107,7 +121,7 @@ func readFile(path string) ([]Entries, error) {
 
 	scanner := bufio.NewScanner(file)
 	count := map[string]int{}
-	var wordxcount []Entries
+	var entries []Entry
 
 	for scanner.Scan() {
 
@@ -123,7 +137,7 @@ func readFile(path string) ([]Entries, error) {
 
 	for w, c := range count {
 
-		wordxcount = append(wordxcount, Entries{word: w, count: c})
+		entries = append(entries, Entry{word: w, count: c})
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -131,5 +145,5 @@ func readFile(path string) ([]Entries, error) {
 		return nil, err
 	}
 
-	return wordxcount, nil
+	return entries, nil
 }
